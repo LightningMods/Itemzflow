@@ -97,6 +97,242 @@ int fuse_kernel_patches_505(struct thread *td) {
   return 0;
 }
 
+int fuse_kernel_patches_700(struct thread *td) {
+
+  void *kernel_base = &((uint8_t *)kernelRdmsr(0xC0000082))[-0x1C0];
+  uint8_t *kernel_ptr = (uint8_t *)kernel_base;
+  int *ksuser_enabled = (int *)(kernel_base + 0x2283FBC);
+
+  if (*ksuser_enabled == 1) // kernel already patched
+    return 0;
+
+  cpu_disable_wp();
+  struct vfsconf *p = (struct vfsconf *)(kernel_base + 0x1AA0270);
+  // suser_enabled in priv_check_cred
+  *ksuser_enabled = 1;
+  // add jail friendly for fuse file system
+  p->vfc_flags = 0x00400000 | 0x00080000;
+  // avoid enforce_dev_perms checks
+
+  // default prison_priv_check to 0
+  kernel_ptr[0xCEE33] = 0;
+  kernel_ptr[0x4AEC15] = 0x84;
+
+  // skip devkit/testkit/dipsw check in fuse_loader
+  kernel_ptr[0x4AB29E] = 0xEB;
+  kernel_ptr[0x4AB29F] = 0x1B;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_open_device
+  kernel_ptr[0x4ACC84] = 0x0;
+  kernel_ptr[0x4ACC85] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_close_device
+  kernel_ptr[0x4ACD82] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_poll_device
+  kernel_ptr[0x4AD2E2] = 0x84;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_vfsop_mount
+  kernel_ptr[0x4ABE87] = 0x85;
+
+  // skip sceSblACMgrIsMinisyscore/unknown check in fuse_vfsop_unmount
+  kernel_ptr[0x4AC5DA] = 0x84;
+
+  // skip sceSblACMgrIsSystemUcred check in fuse_vfsop_statfs
+  kernel_ptr[0x4AC98D] = 0xEB;
+  kernel_ptr[0x4AC98E] = 0x04;
+
+  kernel_ptr[0x4ACB9C] = 0xB6;
+
+  // patch kernel
+  cpu_enable_wp();
+
+  int (*fuse_loader)(void *m, int op, void *arg) =
+      (void *)(kernel_base + 0x4AB270);
+  fuse_loader(NULL, 0, NULL);
+
+  return 0;
+}
+
+int fuse_kernel_patches_750(struct thread *td) {
+
+  void *kernel_base = &((uint8_t *)kernelRdmsr(0xC0000082))[-0x1C0];
+  uint8_t *kernel_ptr = (uint8_t *)kernel_base;
+  int *ksuser_enabled = (int *)(kernel_base + 0x2187504);
+
+  if (*ksuser_enabled == 1) // kernel already patched
+    return 0;
+
+  cpu_disable_wp();
+  struct vfsconf *p = (struct vfsconf *)(kernel_base + 0x1A9C4F0);
+  // suser_enabled in priv_check_cred
+  *ksuser_enabled = 1;
+  // add jail friendly for fuse file system
+  p->vfc_flags = 0x00400000 | 0x00080000;
+  // avoid enforce_dev_perms checks
+
+  // default prison_priv_check to 0
+  kernel_ptr[0x3F17A6] = 0;
+  kernel_ptr[0x4AC075] = 0x84;
+
+  // skip devkit/testkit/dipsw check in fuse_loader
+  kernel_ptr[0x4A9B9E] = 0xEB;
+  kernel_ptr[0x4A9B9F] = 0x1B;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_open_device
+  kernel_ptr[0x4AF1B4] = 0x0;
+  kernel_ptr[0x4AF1B5] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_close_device
+  kernel_ptr[0x4AF2B2] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_poll_device
+  kernel_ptr[0x4AF812] = 0x84;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_vfsop_mount
+  kernel_ptr[0x4A8F37] = 0x85;
+
+  // skip sceSblACMgrIsMinisyscore/unknown check in fuse_vfsop_unmount
+  kernel_ptr[0x4A968A] = 0x84;
+
+  // skip sceSblACMgrIsSystemUcred check in fuse_vfsop_statfs
+  kernel_ptr[0x4A9A3D] = 0xEB;
+  kernel_ptr[0x4A9A3E] = 0x04;
+
+  kernel_ptr[0x4AF0BE] = 0xB6;
+
+  // patch kernel
+  cpu_enable_wp();
+
+  int (*fuse_loader)(void *m, int op, void *arg) =
+      (void *)(kernel_base + 0x4A9B70);
+  fuse_loader(NULL, 0, NULL);
+
+  return 0;
+}
+
+int fuse_kernel_patches_800(struct thread *td) {
+
+  void *kernel_base = &((uint8_t *)kernelRdmsr(0xC0000082))[-0x1C0];
+  uint8_t *kernel_ptr = (uint8_t *)kernel_base;
+  int *ksuser_enabled = (int *)(kernel_base + 0x22458EC);
+
+  if (*ksuser_enabled == 1) // kernel already patched
+    return 0;
+
+  cpu_disable_wp();
+  struct vfsconf *p = (struct vfsconf *)(kernel_base + 0x1A7B738);
+  // suser_enabled in priv_check_cred
+  *ksuser_enabled = 1;
+  // add jail friendly for fuse file system
+  p->vfc_flags = 0x00400000 | 0x00080000;
+  // avoid enforce_dev_perms checks
+
+  // default prison_priv_check to 0
+  kernel_ptr[0x16DA21] = 0;
+  kernel_ptr[0x48E895] = 0x84;
+
+  // skip devkit/testkit/dipsw check in fuse_loader
+  kernel_ptr[0x49181E] = 0xEB;
+  kernel_ptr[0x49181F] = 0x1B;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_open_device
+  kernel_ptr[0x491B94] = 0x0;
+  kernel_ptr[0x491B95] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_close_device
+  kernel_ptr[0x491C92] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_poll_device
+  kernel_ptr[0x4921E2] = 0x84;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_vfsop_mount
+  kernel_ptr[0x493127] = 0x85;
+
+  // skip sceSblACMgrIsMinisyscore/unknown check in fuse_vfsop_unmount
+  kernel_ptr[0x49387A] = 0x84;
+
+  // skip sceSblACMgrIsSystemUcred check in fuse_vfsop_statfs
+  kernel_ptr[0x493C2D] = 0xEB;
+  kernel_ptr[0x493C2E] = 0x04;
+
+  kernel_ptr[0x491A9E] = 0xB6;
+
+  // patch kernel
+  cpu_enable_wp();
+
+  int (*fuse_loader)(void *m, int op, void *arg) =
+      (void *)(kernel_base + 0x4917F0);
+  fuse_loader(NULL, 0, NULL);
+
+  return 0;
+}
+
+int fuse_kernel_patches_850(struct thread *td) {
+
+  void *kernel_base = &((uint8_t *)kernelRdmsr(0xC0000082))[-0x1C0];
+  uint8_t *kernel_ptr = (uint8_t *)kernel_base;
+  int *ksuser_enabled = (int *)(kernel_base + 0x152A3EC);
+
+  if (*ksuser_enabled == 1) // kernel already patched
+    return 0;
+
+  cpu_disable_wp();
+  struct vfsconf *p = (struct vfsconf *)(kernel_base + 0x1A7B818);
+  // suser_enabled in priv_check_cred
+  *ksuser_enabled = 1;
+  // add jail friendly for fuse file system
+  p->vfc_flags = 0x00400000 | 0x00080000;
+  // avoid enforce_dev_perms checks
+
+  // default prison_priv_check to 0
+  kernel_ptr[0x95196] = 0;
+  kernel_ptr[0x4925B5] = 0x84;
+
+  // skip devkit/testkit/dipsw check in fuse_loader
+  kernel_ptr[0x49553E] = 0xEB;
+  kernel_ptr[0x49553F] = 0x1B;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_open_device
+  kernel_ptr[0x496294] = 0x0;
+  kernel_ptr[0x496295] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_close_device
+  kernel_ptr[0x496392] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_poll_device
+  kernel_ptr[0x4968E2] = 0x84;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_vfsop_mount
+  kernel_ptr[0x4909F7] = 0x85;
+
+  // skip sceSblACMgrIsMinisyscore/unknown check in fuse_vfsop_unmount
+  kernel_ptr[0x49114A] = 0x84;
+
+  // skip sceSblACMgrIsSystemUcred check in fuse_vfsop_statfs
+  kernel_ptr[0x4914FD] = 0xEB;
+  kernel_ptr[0x4914FE] = 0x04;
+
+  kernel_ptr[0x49619E] = 0xB6;
+
+  // patch kernel
+  cpu_enable_wp();
+
+  int (*fuse_loader)(void *m, int op, void *arg) =
+      (void *)(kernel_base + 0x495510);
+  fuse_loader(NULL, 0, NULL);
+
+  return 0;
+}
+
 int fuse_kernel_patches_900(struct thread *td) {
 
   void *kernel_base = &((uint8_t *)kernelRdmsr(0xC0000082))[-0x1C0];
@@ -914,6 +1150,124 @@ int fuse_kernel_patches_1352(struct thread *td) {
   return 0;
 }
 
+int fuse_kernel_patches_1400(struct thread *td) {
+
+  void *kernel_base = &((uint8_t *)kernelRdmsr(0xC0000082))[-0x1C0];
+  uint8_t *kernel_ptr = (uint8_t *)kernel_base;
+  int *ksuser_enabled = (int *)(kernel_base + 0x21ad2ac);
+
+  if (*ksuser_enabled == 1) // kernel already patched
+    return 0;
+
+  cpu_disable_wp();
+  struct vfsconf *p = (struct vfsconf *)(kernel_base + 0x1A7FA98);
+  // suser_enabled in priv_check_cred
+  *ksuser_enabled = 1;
+  // add jail friendly for fuse file system
+  p->vfc_flags = 0x00400000 | 0x00080000;
+  // avoid enforce_dev_perms checks
+
+  // default prison_priv_check to 0
+  kernel_ptr[0x318296] = 0;
+  kernel_ptr[0x491F15] = 0x84;
+
+  // skip devkit/testkit/dipsw check in fuse_loader
+  kernel_ptr[0x495EEE] = 0xEB;
+  kernel_ptr[0x495EEF] = 0x1B;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_open_device
+  kernel_ptr[0x490924] = 0x0;
+  kernel_ptr[0x490925] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_close_device
+  kernel_ptr[0x490A22] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_poll_device
+  kernel_ptr[0x490F72] = 0x84;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_vfsop_mount
+  kernel_ptr[0x494ED7] = 0x85;
+
+  // skip sceSblACMgrIsMinisyscore/unknown check in fuse_vfsop_unmount
+  kernel_ptr[0x49562A] = 0x84;
+
+  // skip sceSblACMgrIsSystemUcred check in fuse_vfsop_statfs
+  kernel_ptr[0x4959DD] = 0xEB;
+  kernel_ptr[0x4959DE] = 0x04;
+
+  kernel_ptr[0x49082E] = 0xB6;
+
+  // patch kernel
+  cpu_enable_wp();
+
+  int (*fuse_loader)(void *m, int op, void *arg) =
+      (void *)(kernel_base + 0x495EC0);
+  fuse_loader(NULL, 0, NULL);
+
+  return 0;
+}
+
+int fuse_kernel_patches_1402(struct thread *td) {
+
+  void *kernel_base = &((uint8_t *)kernelRdmsr(0xC0000082))[-0x1C0];
+  uint8_t *kernel_ptr = (uint8_t *)kernel_base;
+  int *ksuser_enabled = (int *)(kernel_base + 0x21ad2ac);
+
+  if (*ksuser_enabled == 1) // kernel already patched
+    return 0;
+
+  cpu_disable_wp();
+  struct vfsconf *p = (struct vfsconf *)(kernel_base + 0x1A7FA98);
+  // suser_enabled in priv_check_cred
+  *ksuser_enabled = 1;
+  // add jail friendly for fuse file system
+  p->vfc_flags = 0x00400000 | 0x00080000;
+  // avoid enforce_dev_perms checks
+
+  // default prison_priv_check to 0
+  kernel_ptr[0x318606] = 0;
+  kernel_ptr[0x4922F5] = 0x84;
+
+  // skip devkit/testkit/dipsw check in fuse_loader
+  kernel_ptr[0x4962CE] = 0xEB;
+  kernel_ptr[0x4962CF] = 0x1B;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_open_device
+  kernel_ptr[0x490D04] = 0x0;
+  kernel_ptr[0x490D05] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_close_device
+  kernel_ptr[0x490E02] = 0xEB;
+
+  // skip sceSblACMgrIsDebuggerProcess/sceSblACMgrIsSyscoreProcess check in
+  // fuse_poll_device
+  kernel_ptr[0x491352] = 0x84;
+
+  // skip sceSblACMgrIsSyscoreProcess check in fuse_vfsop_mount
+  kernel_ptr[0x4952B7] = 0x85;
+
+  // skip sceSblACMgrIsMinisyscore/unknown check in fuse_vfsop_unmount
+  kernel_ptr[0x495A0A] = 0x84;
+
+  // skip sceSblACMgrIsSystemUcred check in fuse_vfsop_statfs
+  kernel_ptr[0x495DBD] = 0xEB;
+  kernel_ptr[0x495DBE] = 0x04;
+
+  kernel_ptr[0x490C0E] = 0xB6;
+
+  // patch kernel
+  cpu_enable_wp();
+
+  int (*fuse_loader)(void *m, int op, void *arg) =
+      (void *)(kernel_base + 0x4962A0);
+  fuse_loader(NULL, 0, NULL);
+
+  return 0;
+}
+
 
 bool fuse_fw_supported() {
   switch (ps4_fw_version()) {
@@ -923,6 +1277,25 @@ bool fuse_fw_supported() {
     return true;
   case 0x672:
     syscall(11, fuse_kernel_patches_672);
+    return true;
+  case 0x700:
+  case 0x701:
+  case 0x702:
+    syscall(11, fuse_kernel_patches_700);
+    return true;
+  case 0x750:
+  case 0x751:
+  case 0x755:
+    syscall(11, fuse_kernel_patches_750);
+    return true;
+  case 0x800:
+  case 0x801:
+  case 0x803:
+    syscall(11, fuse_kernel_patches_800);
+    return true;
+  case 0x850:
+  case 0x852:
+    syscall(11, fuse_kernel_patches_850);
     return true;
   case 0x900:
     syscall(11, fuse_kernel_patches_900);
@@ -975,6 +1348,12 @@ bool fuse_fw_supported() {
     return true;
   case 0x1352:
     syscall(11, fuse_kernel_patches_1352);
+    return true;
+  case 0x1400:
+    syscall(11, fuse_kernel_patches_1400);
+    return true;
+  case 0x1402:
+    syscall(11, fuse_kernel_patches_1402);
     return true;
   default: {
     log_info("fuse: Unsupported firmware version, exiting ...");
