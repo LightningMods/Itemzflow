@@ -32,7 +32,7 @@
 #define FM_ENTRIES (10) // max num we split bound_box Height, in px
 
 #define VERSION_MAJOR 1
-#define VERSION_MINOR 07
+#define VERSION_MINOR 9
 
 
 #if defined (__ORBIS__)
