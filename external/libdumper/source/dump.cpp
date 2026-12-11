@@ -15,6 +15,7 @@
 #include "lang.h"
 #include "log.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -23,8 +24,83 @@
 #include <string>
 #include <system_error>
 #include <vector>
+#include <sha1.h>
 
 namespace dump {
+
+// /user/trophy/conf holds one TROPHY.TRP per trophy set, shared by every title
+// using it, so its header (slot digit at 0x32, SHA-1 at 0x1C) may name another
+// title's slot. Rewrite the slot and SHA-1 when they disagree with npbind.
+static void fix_trophy_slot(const std::filesystem::path &path, uint32_t slot) {
+  static const uint8_t trp_magic[4] = {0xDC, 0xA2, 0x4D, 0x00};
+  if (slot > 9) {
+    log_warn("Trophy slot %u has no known TRP encoding, leaving %s as is", slot,
+             path.string().c_str());
+    return;
+  }
+
+  std::ifstream in(path, std::ios::in | std::ios::binary | std::ios::ate);
+  if (!in) {
+    log_error("Unable to read %s for the trophy slot check", path.string().c_str());
+    return;
+  }
+  std::streamoff file_size = in.tellg();
+  if (file_size < 0x40) {
+    log_warn("%s is too small to be a TRP file", path.string().c_str());
+    return;
+  }
+  std::vector<uint8_t> data(static_cast<size_t>(file_size));
+  in.seekg(0);
+  in.read(reinterpret_cast<char *>(data.data()), file_size);
+  if (!in) {
+    log_error("Unable to read %s for the trophy slot check", path.string().c_str());
+    return;
+  }
+  in.close();
+
+  uint64_t declared_size = 0;
+  for (int i = 0; i < 8; i++)
+    declared_size = (declared_size << 8) | data[8 + i];
+  if (std::memcmp(data.data(), trp_magic, sizeof(trp_magic)) != 0 ||
+      declared_size != data.size()) {
+    log_warn("%s is not a TRP file, or its size field is wrong", path.string().c_str());
+    return;
+  }
+
+  uint8_t stored[SHA1::HashBytes];
+  uint8_t digest[SHA1::HashBytes];
+  std::memcpy(stored, &data[0x1C], sizeof(stored));
+  std::memset(&data[0x1C], 0, sizeof(stored));
+  SHA1 sha1;
+  sha1.add(data.data(), data.size());
+  sha1.getHash(digest);
+  if (std::memcmp(digest, stored, sizeof(digest)) != 0) {
+    log_warn("%s: TRP digest does not match its contents, leaving it as is",
+             path.string().c_str());
+    return;
+  }
+
+  uint8_t *field = &data[0x30];
+  if (field[0] != '0' || field[1] != '1' || field[2] < '0' || field[2] > '9' ||
+      field[3] != 0) {
+    log_warn("%s: unknown TRP slot field, leaving it as is", path.string().c_str());
+    return;
+  }
+  if (field[2] == '0' + slot)
+    return;
+
+  log_info("%s was built for trophy slot %c, rewriting it for slot %u",
+           path.string().c_str(), field[2], slot);
+  field[2] = static_cast<uint8_t>('0' + slot);
+  sha1.reset();
+  sha1.add(data.data(), data.size());
+  sha1.getHash(&data[0x1C]);
+
+  std::ofstream out(path, std::ios::out | std::ios::binary | std::ios::trunc);
+  out.write(reinterpret_cast<const char *>(data.data()), data.size());
+  if (!out)
+    log_error("Unable to write the slot-fixed %s", path.string().c_str());
+}
 
 bool DecryptAndMakeGP4(const std::string &output_path,
                        const std::string &title_id, Dump_Options opt,
@@ -378,8 +454,11 @@ bool __dump(const Dumper_Options &options) {
         if (!std::filesystem::copy_file(
                 src, dst, std::filesystem::copy_options::overwrite_existing, ec) && ec) {
           log_error("Unable to copy %s", src.string().c_str());
-        } else
+        } else {
           log_info("Successfully Copied trophy");
+          fix_trophy_slot(dst, static_cast<uint32_t>(
+                                   std::strtoul(entry.trophy_number.data, nullptr, 10)));
+        }
       } else {
         log_error("Unable to open %s", src.string().c_str());
         return false;
