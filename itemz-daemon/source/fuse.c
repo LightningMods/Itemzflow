@@ -1353,6 +1353,7 @@ bool fuse_fw_supported() {
     syscall(11, fuse_kernel_patches_1400);
     return true;
   case 0x1402:
+  case 0x1404:
     syscall(11, fuse_kernel_patches_1402);
     return true;
   default: {
