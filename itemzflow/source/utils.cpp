@@ -312,7 +312,10 @@ bool copyFile(std::string source, std::string dest, bool show_progress) {
   int src = sceKernelOpen(source.c_str(), 0x0000, 0);
   if (src > 0) {
 
-    int out = sceKernelOpen(dest.c_str(), 0x0001 | 0x0200 | 0x0400, 0777);
+    // copy to a temporary name, so that an interrupted copy (e.g. unplugged
+    // drive) never looks like a complete file
+    std::string part = dest + ".part";
+    int out = sceKernelOpen(part.c_str(), 0x0001 | 0x0200 | 0x0400, 0777);
     if (out > 0) {
       if (show_progress)
         progstart("Starting...");
@@ -329,7 +332,7 @@ bool copyFile(std::string source, std::string dest, bool show_progress) {
         while (0 < (bytes = sceKernelRead(src, &buffer[0], MB(10)))) {
           int written = sceKernelWrite(out, &buffer[0], bytes);
           if (written != bytes) {
-            log_error("Write error on %s at %zu: %d of %d bytes", dest.c_str(), total, written, bytes);
+            log_error("Write error on %s at %zu: %d of %d bytes", part.c_str(), total, written, bytes);
             ok = false;
             break;
           }
@@ -358,15 +361,22 @@ bool copyFile(std::string source, std::string dest, bool show_progress) {
         sceMsgDialogTerminate();
 
       // the drive may have been unplugged after the last successful write
-      if (ok && CalcAppsize(dest.c_str()) != total) {
-        log_error("Size mismatch on %s, expected %zu bytes", dest.c_str(), total);
+      if (ok && CalcAppsize(part.c_str()) != total) {
+        log_error("Size mismatch on %s, expected %zu bytes", part.c_str(), total);
         ok = false;
       }
+      if (ok) {
+        unlink(dest.c_str());
+        if (rename(part.c_str(), dest.c_str()) != 0) {
+          log_error("Could not rename %s: %s", part.c_str(), strerror(errno));
+          ok = false;
+        }
+      }
       if (!ok)
-        unlink(dest.c_str()); // don't leave a truncated file behind
+        unlink(part.c_str());
       return ok;
     } else {
-      log_error("Could not create %s: %x", dest.c_str(), out);
+      log_error("Could not create %s: %x", part.c_str(), out);
       sceKernelClose(src);
       if (show_progress)
         sceMsgDialogTerminate();
