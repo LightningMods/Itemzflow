@@ -317,14 +317,22 @@ bool copyFile(std::string source, std::string dest, bool show_progress) {
       if (show_progress)
         progstart("Starting...");
 
-      size_t bytes, total = 0;
+      // signed, sceKernelRead returns a negative value on error
+      int bytes = 0;
+      size_t total = 0;
+      bool ok = true;
       size_t len = CalcAppsize(source.c_str());
       std::string size = calculateSize(len);
 
       std::vector<char> buffer(MB(10));
       if (buffer.size() > 0) {
         while (0 < (bytes = sceKernelRead(src, &buffer[0], MB(10)))) {
-          sceKernelWrite(out, &buffer[0], bytes);
+          int written = sceKernelWrite(out, &buffer[0], bytes);
+          if (written != bytes) {
+            log_error("Write error on %s at %zu: %d of %d bytes", dest.c_str(), total, written, bytes);
+            ok = false;
+            break;
+          }
           total += bytes;
           if (show_progress) {
             uint32_t g_progress = (uint32_t)(((float)total / len) * 100.f);
@@ -337,23 +345,35 @@ bool copyFile(std::string source, std::string dest, bool show_progress) {
             }
           }
         }
+        if (bytes < 0) {
+          log_error("Read error on %s at %zu: %x", source.c_str(), total, bytes);
+          ok = false;
+        }
         buffer.clear();
       }
+
+      sceKernelClose(src);
+      sceKernelClose(out);
+      if (show_progress)
+        sceMsgDialogTerminate();
+
+      // the drive may have been unplugged after the last successful write
+      if (ok && CalcAppsize(dest.c_str()) != total) {
+        log_error("Size mismatch on %s, expected %zu bytes", dest.c_str(), total);
+        ok = false;
+      }
+      if (!ok)
+        unlink(dest.c_str()); // don't leave a truncated file behind
+      return ok;
     } else {
-      fmt::print("Could copy file: {} Reason: {x}", src, out);
+      log_error("Could not create %s: %x", dest.c_str(), out);
       sceKernelClose(src);
       if (show_progress)
         sceMsgDialogTerminate();
       return false;
     }
-
-    sceKernelClose(src);
-    sceKernelClose(out);
-    if (show_progress)
-      sceMsgDialogTerminate();
-    return true;
   } else {
-    fmt::print("Could copy file: {} Reason: {x}", dest, src);
+    log_error("Could not open %s: %x", source.c_str(), src);
     return false;
   }
 }
