@@ -1631,7 +1631,7 @@ void Start_Dump(std::string name, std::string path, multi_select_options::Dump_M
                      tmp = fmt::format("{}/{}.pkg", base_path, std::get<1>(result));
                     if (!copyFile(pkg_path, tmp, true)){
                         ani_notify(NOTIFI::WARNING, getLangSTR(LANG_STR::FPKG_COPY_FAILED), "");
-                        break;
+                        return;
                     }
                 }
                 else{
