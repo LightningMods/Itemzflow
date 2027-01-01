@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "defines.h"
+#include "startup_diagnostics.h"
 #include <pthread.h>
 #if defined(__ORBIS__)
 #include "shaders.h"
@@ -222,12 +223,12 @@ void GLES2_ani_test( fx_entry_t *_ani )
 static GLuint CreateProgram( void )
 {
     GLuint programID = BuildProgram(ani_vs, ani_fs, ani_vs_length, ani_fs_length); // shader_common.c
-    if (!programID)
+    if (!startup_diagnostics::shader_created(programID))
     {
-        log_error( "failed!"); sleep(3);
+        log_error( "ani shader program creation failed (program ID 0)"); sleep(3);
     }
-    // feedback
-    log_error( "ani program_id=%d (0x%08x)", programID, programID);
+    else
+        log_debug( "ani program_id=%d (0x%08x)", programID, programID);
     return programID;
 }
 

@@ -645,10 +645,8 @@ void index_items_from_dir(ThreadSafeVector<item_t> &out_vec, std::string dirpath
     log_info("Starting index_items_from_dir ...");
 
     Favorites favorites;
-    if(favorites.loadFromFile(APP_PATH("favorites.dat")))
-       log_info("Favorites have beend loaded!");
-    else
-       log_warn("Failed to load favorites.dat does it exist??");
+    // First use is an empty list, and the loader logs genuine read failures.
+    favorites.loadFromFile(APP_PATH("favorites.dat"));
 
     std::vector<std::string> cvEntries;
     if (!getEntries(dirpath, cvEntries, FS_FOLDER))

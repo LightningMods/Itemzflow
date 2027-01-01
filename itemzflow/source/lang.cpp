@@ -1,5 +1,6 @@
 #include "defines.h"
 #include "lang.h"
+#include "startup_diagnostics.h"
 #include <unordered_map>
 
 bool lang_is_initialized = false;
@@ -146,11 +147,13 @@ std::string getLangSTR(LANG_STR::LANG_STRINGS str)
         return "ERROR: Lang has not loaded";
 }
 
-static int load_lang_ini(void *, const char *, const char *name,
+static int load_lang_ini(void *user_data, const char *, const char *name,
                          const char *value, int)
 {
-
-    stropts.insert(std::pair<std::string, std::string>(name, value));
+    auto& target = user_data
+        ? *static_cast<std::unordered_map<std::string, std::string>*>(user_data)
+        : stropts;
+    target.insert(std::pair<std::string, std::string>(name, value));
 
     return true;
 }
@@ -261,19 +264,32 @@ bool LoadLangs(int LangCode)
     if (1)
 #endif
     {
-        if(!if_exists(dst.c_str())){
-            log_error("Lang file not found! %s", dst.c_str());
+        const auto presence = startup_diagnostics::file_presence(dst);
+        if (startup_diagnostics::expected_english_fallback(LangCode, presence)) {
+            log_info("No dedicated UK English translation; using the English fallback");
+            return false;
+        }
+        if (presence != startup_diagnostics::FilePresence::present) {
+            log_error("%s %s", presence == startup_diagnostics::FilePresence::missing
+                ? "Lang file not found!" : "Unable to access language file!", dst.c_str());
             return false;
         }
            
-        int error = ini_parse(dst.c_str(), load_lang_ini, nullptr);
-        if (error < 0)
+        // ini_parse returns a positive line number for syntax errors as well
+        // as negative I/O failures. Never pollute the English fallback with
+        // partial entries from an invalid translation.
+        auto loaded = stropts;
+        int error = ini_parse(dst.c_str(), load_lang_ini, &loaded);
+        if (!startup_diagnostics::ini_loaded(error))
         {
             log_error("Bad config file (first error on line %d)!", error);
             return false;
         }
         else
+        {
+            stropts.swap(loaded);
             lang_is_initialized = true;
+        }
     }
 
     fill_menu_text();
