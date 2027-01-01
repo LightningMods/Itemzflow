@@ -16,6 +16,8 @@
 #include "feature_classes.hpp"
 #include "patcher.h"
 #include <algorithm>
+#include <chrono>
+#include "file_browser_filename.h"
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -1460,6 +1462,93 @@ static void usbvapp_compose_text(view_t vw, int idx, vec2 &pen,
       left, icon, cf_game_option, download panels
 */
 std::string path;
+
+// The sidebar rows retain their compact label and right-aligned file details.
+// A selected-name footer spans both columns and shows every part of a long name
+// in pixel-measured pages without spilling into either panel or its controls.
+static constexpr float FILE_NAME_FOOTER_HEIGHT = 55.f;
+static VertexBuffer file_name_footer;
+static std::string file_name_selection;
+static float file_name_width = 0.f;
+static int file_name_panel = -1;
+static std::vector<std::string> file_name_pages;
+static std::size_t file_name_page = 0;
+static auto file_name_start = std::chrono::steady_clock::now();
+
+static void clear_file_name_footer()
+{
+    file_name_footer.clear();
+    file_name_selection.clear();
+    file_name_pages.clear();
+    file_name_panel = -1;
+    file_name_width = 0.f;
+    file_name_page = 0;
+}
+
+static void render_file_name_footer()
+{
+    // Match the input handler's active-panel and selected-index calculation.
+    const int panel = fm_lp.fs_is_active ? 0 : 1;
+    const layout_t& active = panel == 0 ? fm_lp : fm_rp;
+    const int index = active.item_sel.x * active.fieldsize.y + active.item_sel.y +
+                      active.fieldsize.x * active.fieldsize.y * active.page_sel.x;
+    if (!active.is_active || !active.is_shown || index < 0 ||
+        index >= static_cast<int>(active.item_d.size()) || !sub_font || !main_font)
+    {
+        clear_file_name_footer();
+        return;
+    }
+
+    const auto name = active.item_d[index].info.id;
+    const float left = fm_lp.bound_box.x;
+    const float right = fm_rp.bound_box.x + fm_rp.bound_box.z;
+    const float top = active.bound_box.y - active.bound_box.w;
+    // Leave room for a numeric page indicator and glyph overhang at each edge.
+    const float text_width = right - left - 145.f;
+    const auto now = std::chrono::steady_clock::now();
+    const bool selected = name != file_name_selection || panel != file_name_panel ||
+                          text_width != file_name_width;
+    if (selected)
+    {
+        file_name_selection = name;
+        file_name_panel = panel;
+        file_name_width = text_width;
+        file_name_start = now;
+        file_name_pages = file_browser_filename::pages(name, text_width, [](const std::string& text) {
+            texture_font_load_glyphs(sub_font, text.c_str());
+            return tl;
+        });
+        file_name_footer.clear();
+    }
+    if (file_name_pages.empty())
+        return;
+
+    // Every page remains visible for three seconds; changing selection/panel
+    // starts at the beginning, and single-page names remain stationary.
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(now - file_name_start).count();
+    const auto page = static_cast<std::size_t>(seconds / 3) % file_name_pages.size();
+    if (selected || !file_name_footer || page != file_name_page)
+    {
+        file_name_page = page;
+        file_name_footer.clear();
+        file_name_footer = VertexBuffer("vertex:3f,tex_coord:2f,color:4f");
+        vec2 pen = {left + 14.f, top - 34.f};
+        file_name_footer.add_text(sub_font, file_name_pages[page], col, pen);
+        if (file_name_pages.size() > 1)
+        {
+            vec2 page_pen = {right - 105.f, top - 34.f};
+            const auto indicator = fmt::format("{}/{}", page + 1, file_name_pages.size());
+            vec4 dim = col * .75f;
+            file_name_footer.add_text(main_font, indicator, dim, page_pen);
+        }
+        refresh_atlas();
+    }
+
+    vec4 bg = (vec4){41., 41., 41., 256.} / 256.;
+    draw_rect(bg, left, top - 5.f, right - left, -45.f);
+    file_name_footer.render_vbo(NULL);
+}
+
 void  GLES2_render_layout_v2(view_t vw)
 {
     layout_t &l = getLayoutbyView(vw);
@@ -1899,6 +1988,7 @@ void GLES2_render_list(view_t v)
 
             fm_lp.vbo.clear();
             fm_rp.vbo.clear();
+            clear_file_name_footer();
             fm_lp.item_d.clear(), fm_rp.item_d.clear();
             fm_rp.fs_is_active = fm_lp.fs_is_active = fm_lp.is_shown = fm_rp.is_shown = fm_lp.is_active = fm_rp.is_active = false;
             //active_p = fs_ret.last_layout;
@@ -1910,9 +2000,9 @@ void GLES2_render_list(view_t v)
         if (!fm_lp.is_active || !fm_rp.is_active) // dynalloc and init this panel
         {
             if(get->setting_bools[SHOW_BUTTONS])
-                fm_rp.bound_box = fm_lp.bound_box = (vec4){50, resolution.y - 50, size.x, size.y - 150};
+                fm_rp.bound_box = fm_lp.bound_box = (vec4){50, resolution.y - 50, size.x, size.y - 150 - FILE_NAME_FOOTER_HEIGHT};
             else
-                fm_rp.bound_box = fm_lp.bound_box = (vec4){50, resolution.y - 50, size.x, size.y};
+                fm_rp.bound_box = fm_lp.bound_box = (vec4){50, resolution.y - 50, size.x, size.y - FILE_NAME_FOOTER_HEIGHT};
 
             fm_rp.bound_box.x += fm_lp.bound_box.z + 50;
 
@@ -1933,6 +2023,7 @@ void GLES2_render_list(view_t v)
         }
         GLES2_render_layout_v2(FILE_BROWSER_LEFT);
         GLES2_render_layout_v2(FILE_BROWSER_RIGHT);
+        render_file_name_footer();
     }
    // v_curr = v;
 
