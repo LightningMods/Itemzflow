@@ -1,5 +1,6 @@
 #include "utils.h"
 #include "defines.h"
+#include "pkg_installer_feedback.h"
 #include <sys/stat.h>
 #include <sys/errno.h>
 #if defined(__ORBIS__)
@@ -159,6 +160,7 @@ bool is_all_pkg_enabled(int panel){
 void fw_action_to_fm(int button)
 {
     int ret = 0;
+    int selected_type = 0;
     ivec2 posi = (0);
     // we address this pointer to the active panel
 
@@ -283,7 +285,8 @@ update_idx:
         update_rela_path(path, l.item_d[idx].info.id);
         //          sprintf(path, "%s/%s", l.item_d[  0  ].token_d[0].off.c_str(),
         //                                 l.item_d[ idx ].token_d[0].off.c_str());
-        if (check_stat(path.c_str()) == S_IFREG && fs_ret.filter != FS_FOLDER)
+        selected_type = check_stat(path.c_str());
+        if (selected_type == S_IFREG && fs_ret.filter != FS_FOLDER)
         {
             if(fs_ret.filter != FS_FILTER::FS_PKG)
               fw_action_to_fm(SQU);
@@ -298,7 +301,7 @@ update_idx:
 
         }
         else /* if a folder go to path */
-            if (check_stat(path.c_str()) == S_IFDIR)
+            if (selected_type == S_IFDIR)
             {
             update_path:
                 // recreate current item_data array
@@ -312,6 +315,14 @@ update_idx:
                 // flag to refresh VBO, reset to first item
                 ret = 1, idx = 0;
                 goto update_pos;
+            }
+            else if (pkg_installer_feedback::selected_package_unavailable(
+                         fs_ret.filter == FS_FILTER::FS_PKG,
+                         selected_type == S_IFREG, selected_type == S_IFDIR))
+            {
+                log_warn("Package browser selection is no longer accessible");
+                ani_notify(NOTIFI::WARNING, getLangSTR(LANG_STR::PKG_INST_FAILED),
+                           pkg_installer_feedback::unavailable_message);
             }
     }
     break;

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <installpkg.h>
+#include "pkg_installer_feedback.h"
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -353,9 +354,10 @@ uint32_t pkginstall(const char *fullpath, const char *filename,
       } else
         return PKG_ERROR("APP_ALREADY_EXISTS", ret);
     } 
-    else if(ret == 0x80990086) {
-        msgok(MSG_DIALOG::WARNING, "this game is already installing via the notifcations, please cancel it to continue.");
-    return 0x80990086;
+    else if(pkg_installer_feedback::is_queue_conflict(static_cast<std::uint32_t>(ret))) {
+      log_warn("Package not queued: OS reported conflicting installation task (0x80990086)");
+      msgok(MSG_DIALOG::WARNING, pkg_installer_feedback::queue_conflict_message);
+      return pkg_installer_feedback::queue_conflict;
    }
    else if (ret)
       return PKG_ERROR("sceBgftServiceIntDownloadRegisterTaskByStorageEx", ret);
@@ -370,6 +372,12 @@ uint32_t pkginstall(const char *fullpath, const char *filename,
 
   if (!show_install_prog) {
       log_info("Install progress is disabled, sent to the PS4...");
+      // A successful start is not proof that installation completed. Give a
+      // single-file request immediate feedback without flooding batch installs.
+      if (pkg_installer_feedback::show_background_accepted(
+              static_cast<std::uint32_t>(ret), show_install_prog, max_pkgs))
+        ani_notify(NOTIFI::INFO, getLangSTR(LANG_STR::PKG_IS_INSTALLING),
+                   pkg_installer_feedback::background_accepted_message);
       return 0;
   }
 
