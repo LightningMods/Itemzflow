@@ -2260,10 +2260,13 @@ static void item_page_Square_action(layout_t & l)
     }
 #endif
    Favorites favorites;
-   if(favorites.loadFromFile(APP_PATH("favorites.dat")))
-      log_info("Favorites have beend loaded!");
-   else
-      log_warn("Failed to load favorites.dat does it exist??");
+   if (!favorites.loadFromFile(APP_PATH("favorites.dat")))
+   {
+      // Do not overwrite an existing unreadable/corrupt favorites file with an
+      // empty list. A genuinely absent file is already handled as first use.
+      ani_notify(NOTIFI::WARNING, "Could not read favorites", "Favorites were not changed.");
+      return;
+   }
 
 
    all_apps[g_idx].flags.is_favorite ? favorites.removeFavorite(all_apps[g_idx].info.id) : favorites.addFavorite(all_apps[g_idx].info.id);

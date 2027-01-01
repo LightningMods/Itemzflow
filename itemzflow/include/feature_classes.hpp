@@ -1,6 +1,7 @@
 #pragma once
 #include "GLES2_common.h"
 #include "log.h"
+#include "startup_diagnostics.h"
 #include <csignal>
 #include <freetype-gl.h> // links against libfreetype-gl
 #include <fstream>
@@ -39,17 +40,17 @@ public:
   }
 
   bool loadFromFile(const std::string &filename) {
-    std::ifstream file(filename);
-    if (!file) {
-      log_error("Error opening file for reading: %s", filename.c_str());
-      return false;
+    const auto result = startup_diagnostics::load_favorites(filename, favorites_);
+    if (result == startup_diagnostics::FavoritesResult::missing) {
+      log_debug("No favorites file yet; starting with an empty list");
+      return true;
     }
-    favorites_.clear();
-    std::string line;
-    while (std::getline(file, line)) {
-      favorites_.insert(line);
+    if (result == startup_diagnostics::FavoritesResult::loaded) {
+      log_debug("Favorites loaded");
+      return true;
     }
-    return true;
+    log_error("Unable to read favorites file; preserving existing data");
+    return false;
   }
 
 private:
